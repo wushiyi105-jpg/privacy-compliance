@@ -4,12 +4,12 @@ build-backend = "hatchling.build"
 
 [project]
 name = "privacy_compliance"
-version = "0.1.0"
-description = "隐私合规：合规自查，面向中小企业"
+version = "0.2.0"
+description = "隐私合规：面向中小企业的合规自查"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "Luo Zhizhi" }]
+authors = [{ name = "罗之之", email = "15071889700@example.com" }]
 dependencies = [
   "fastapi>=0.115,<1",
   "uvicorn>=0.30,<1",
@@ -30,6 +30,10 @@ privacy_compliance = "privacy_compliance.iface.cli:app"
 
 [tool.hatch.build.targets.wheel]
 packages = ["privacy_compliance"]
+force-include = { "examples" = "examples" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100

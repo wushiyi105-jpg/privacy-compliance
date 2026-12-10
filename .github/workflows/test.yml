@@ -26,6 +26,9 @@ jobs:
       - name: Lint
         run: ruff check .
       - name: Test
+        env:
+          PRIVACY_COMPLIANCE_SYNTHETIC_EVIDENCE: ${{ github.workspace }}/synthetic-http-evidence.json
+          PRIVACY_COMPLIANCE_DB: ${{ github.workspace }}/pytest.db
         run: pytest -q --junitxml=junit.xml
       - name: Upload JUnit
         if: always()
@@ -34,3 +37,50 @@ jobs:
           name: junit-${{ matrix.python-version }}
           path: junit.xml
           if-no-files-found: warn
+      - name: Upload synthetic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-evidence-${{ matrix.python-version }}
+          path: synthetic-http-evidence.json
+          if-no-files-found: warn
+      - name: Wheel external install and CLI smoke
+        run: |
+          python -m pip wheel . --no-deps -w dist
+          python -m venv /tmp/privacy-compliance-wheel
+          /tmp/privacy-compliance-wheel/bin/pip install dist/*.whl
+          PRIVACY_COMPLIANCE_DB=/tmp/privacy-compliance-wheel.db \
+            /tmp/privacy-compliance-wheel/bin/privacy_compliance intake \
+            --input examples/privacy-compliance-case.json --out /tmp/privacy-facts.json
+          grep -q '"conclusion": "不具备，需专项整改"' /tmp/privacy-facts.json
+          PRIVACY_COMPLIANCE_DB=/tmp/privacy-compliance-wheel.db \
+            /tmp/privacy-compliance-wheel/bin/privacy_compliance doctor
+      - name: Unconfigured model must fail loudly
+        run: |
+          if env -u LLM_BASE_URL -u LLM_MODEL -u LLM_API_KEY \
+            PRIVACY_COMPLIANCE_DB=/tmp/privacy-compliance-wheel.db \
+            /tmp/privacy-compliance-wheel/bin/privacy_compliance review \
+            --input examples/privacy-compliance-case.json --out /tmp/privacy-bundle.json; then
+            echo "review must fail when the runtime model is not configured"
+            exit 1
+          fi
+          test ! -f /tmp/privacy-bundle.json
+      - name: Web startup smoke
+        run: |
+          PRIVACY_COMPLIANCE_DB=/tmp/privacy-compliance-web.db \
+            /tmp/privacy-compliance-wheel/bin/uvicorn privacy_compliance.iface.web:app \
+            --host 127.0.0.1 --port 8768 > /tmp/privacy-web.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8768/healthz > /tmp/privacy-health.json; then break; fi
+            sleep 1
+          done
+          grep -q '"status":"ok"' /tmp/privacy-health.json
+          curl -fsS http://127.0.0.1:8768/api/sample > /tmp/privacy-sample.json
+          grep -q '"synthetic":true' /tmp/privacy-sample.json
+          curl -fsS -X POST http://127.0.0.1:8768/api/intake \
+            -H 'Content-Type: application/json' \
+            --data-binary @examples/privacy-compliance-case.json > /tmp/privacy-api.json
+          grep -q '"status":"facts_ready"' /tmp/privacy-api.json
+          curl -fsS http://127.0.0.1:8768/api/model-status > /tmp/privacy-model.json
+          grep -q '"configured":false' /tmp/privacy-model.json
+          curl -fsS http://127.0.0.1:8768/ | grep -q '数据处理整改行动清单'

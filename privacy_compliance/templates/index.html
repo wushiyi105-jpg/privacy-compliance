@@ -3,36 +3,333 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>隐私合规</title>
+  <title>隐私合规自查 · 数据处理整改行动清单</title>
   <style>
+    :root {
+      --ink: #172033;
+      --muted: #5b6780;
+      --line: #dde3ee;
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --brand: #1f5eff;
+      --danger: #c0392b;
+      --warn: #b7791f;
+      --ok: #1e7a4d;
+    }
+    * { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-           background: #f5f7fb; color: #172033; }
-    main { max-width: 820px; margin: 0 auto; padding: 48px 20px 64px; }
-    .card { background: #fff; border: 1px solid #dbe2ef; border-radius: 18px;
-            padding: 28px; box-shadow: 0 12px 32px rgba(24, 39, 75, .06); }
-    .tag { display: inline-block; background: #eef4ff; color: #2456b6; border-radius: 999px;
-           padding: 6px 12px; font-size: 13px; }
-    h1 { margin: 16px 0 8px; font-size: 32px; }
-    p { line-height: 1.75; color: #46536a; }
-    code { background: #f2f4f8; padding: 2px 6px; border-radius: 6px; }
-    .grid { display: grid; gap: 14px; margin-top: 24px; }
-    .item { border-top: 1px solid #e8edf5; padding-top: 14px; }
+           background: var(--bg); color: var(--ink); }
+    header { background: #101a33; color: #fff; padding: 22px 0; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+    header h1 { margin: 0 0 6px; font-size: 22px; }
+    header p { margin: 0; color: #b9c4dd; font-size: 13px; }
+    main { padding: 24px 0 64px; }
+    .steps { display: flex; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
+    .step-chip { font-size: 13px; padding: 6px 12px; border-radius: 999px;
+                 background: #e7ecf8; color: var(--muted); }
+    .step-chip.on { background: var(--brand); color: #fff; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+            padding: 18px 20px; margin-bottom: 16px; }
+    .card h2 { margin: 0 0 12px; font-size: 16px; }
+    .card h3 { margin: 16px 0 8px; font-size: 14px; color: var(--muted); }
+    .grid { display: grid; grid-template-columns: 220px 1fr; gap: 12px; }
+    textarea { width: 100%; min-height: 210px; font-family: ui-monospace, Consolas, monospace;
+               font-size: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 10px;
+               background: #fbfcff; color: var(--ink); }
+    button { background: var(--brand); color: #fff; border: 0; border-radius: 8px;
+             padding: 9px 16px; font-size: 14px; cursor: pointer; }
+    button.secondary { background: #e7ecf8; color: var(--ink); }
+    button:disabled { opacity: .5; cursor: default; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+    .stat { display: inline-flex; gap: 6px; align-items: baseline; padding: 4px 10px;
+            border-radius: 8px; background: #eef2fb; font-size: 13px; margin: 0 8px 8px 0; }
+    .stat b { font-size: 16px; }
+    .badge { font-size: 12px; padding: 1px 8px; border-radius: 999px; }
+    .badge.high { background: #fdecea; color: var(--danger); }
+    .badge.mid { background: #fdf3e3; color: var(--warn); }
+    .badge.low { background: #eaf5ef; color: var(--ok); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line);
+             vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; background: #f8faff; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .error { color: var(--danger); font-size: 13px; margin-top: 8px; white-space: pre-wrap; }
+    .action { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px;
+              margin-bottom: 10px; }
+    .action header { background: none; color: var(--ink); padding: 0; margin-bottom: 6px; }
+    .action .meta { font-size: 12px; color: var(--muted); }
+    .action textarea { min-height: 66px; margin-top: 8px; }
+    .hidden { display: none; }
+    a.download { color: var(--brand); font-size: 13px; }
+    @media (max-width: 760px) {
+      .grid { grid-template-columns: 1fr; }
+      header h1 { font-size: 19px; }
+    }
   </style>
 </head>
 <body>
-<main>
+<header>
+  <div class="wrap">
+    <h1>隐私合规自查 · 数据处理整改行动清单</h1>
+    <p>{{ difference }}｜模型任务：{{ model_task }}｜版本 {{ version }}</p>
+  </div>
+</header>
+<main class="wrap">
+  <div class="steps">
+    <span class="step-chip on" id="chip-1">① 载入数据流</span>
+    <span class="step-chip" id="chip-2">② 生成行动清单</span>
+    <span class="step-chip" id="chip-3">③ 确认并导出</span>
+  </div>
+
   <section class="card">
-    <span class="tag">A · 原创骨架，模型路径待实现</span>
-    <h1>隐私合规</h1>
-    <p>合规自查，面向中小企业。</p>
+    <h2>① 自查数据（合成样例）</h2>
     <div class="grid">
-      <div class="item"><strong>核心模型任务</strong><p>根据数据流识别适用检查项和整改顺序</p></div>
-      <div class="item"><strong>正式产物</strong><p>数据处理整改行动清单</p></div>
-      <div class="item"><strong>当前接口</strong>
-        <p><code>POST /intake</code> 输入案例 JSON，返回 <code>model_pending</code> 草稿；
-        CLI 使用 <code>python -m privacy_compliance intake</code>。</p></div>
+      <div>
+        <button id="load-sample">载入合成样例</button>
+        <p class="muted">样例为虚构企业数据，仅用于演示；真实使用时替换为授权数据流台账。</p>
+      </div>
+      <textarea id="case-input" spellcheck="false"
+        placeholder="粘贴自查 JSON，或点击左侧载入样例"></textarea>
+    </div>
+    <div class="row">
+      <button id="do-intake" class="secondary">校验并生成自查事实</button>
+      <span class="muted" id="intake-hint"></span>
+    </div>
+    <div class="error hidden" id="intake-error"></div>
+    <div id="facts" class="hidden">
+      <div id="stats"></div>
+      <h3>数据流</h3>
+      <div id="flows"></div>
+      <h3>适用检查项</h3>
+      <div id="checks"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>② 生成整改行动清单</h2>
+    <p class="muted">程序先算检查项、等级与顺序约束；模型只写风险点、行动详情与话术，并须通过门禁。</p>
+    <div class="row">
+      <button id="do-review" disabled>调用运行时模型生成</button>
+      <span class="muted" id="review-hint"></span>
+    </div>
+    <div class="error hidden" id="review-error"></div>
+    <div id="review-body" class="hidden">
+      <h3>结论摘要</h3>
+      <p id="summary"></p>
+      <h3>风险点批注</h3>
+      <div id="notes"></div>
+      <h3>整改行动（可改写详情，改后重跑门禁）</h3>
+      <div id="actions"></div>
+      <div class="row">
+        <button id="apply-edits" class="secondary">应用改写</button>
+        <span class="muted" id="edit-hint"></span>
+      </div>
+      <h3>整改话术</h3>
+      <div id="wordings"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>③ 确认并导出</h2>
+    <p class="muted">确认时重算输入、硬事实与模型输出三段摘要，并核对确认版哈希。</p>
+    <div class="row">
+      <button id="do-confirm" disabled>确认并保存</button>
+      <span class="muted" id="confirm-hint"></span>
+    </div>
+    <div class="error hidden" id="confirm-error"></div>
+    <div id="confirm-body" class="hidden">
+      <div class="row">
+        <span class="stat">清单编号 <b id="assessment-id"></b></span>
+        <a class="download" id="dl-md" href="#" target="_blank">导出 Markdown</a>
+        <a class="download" id="dl-json" href="#" target="_blank">导出 JSON</a>
+      </div>
     </div>
   </section>
 </main>
+<script>
+  const state = { case: null, facts: null, bundle: null, record: null };
+  const $ = (id) => document.getElementById(id);
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, (ch) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[ch]);
+  }
+
+  function showError(id, message) {
+    const node = $(id);
+    node.textContent = message;
+    node.classList.remove("hidden");
+  }
+
+  function clearError(id) {
+    const node = $(id);
+    node.textContent = "";
+    node.classList.add("hidden");
+  }
+
+  async function post(url, payload) {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.detail || ("HTTP " + response.status));
+    }
+    return data;
+  }
+
+  function setStep(n) {
+    ["chip-1", "chip-2", "chip-3"].forEach((id, index) => {
+      $(id).classList.toggle("on", index === n - 1);
+    });
+  }
+
+  function renderFacts(bundle) {
+    const f = bundle.hard_facts;
+    const risk = f.risk;
+    $("stats").innerHTML = [
+      '<span class="stat">检查项 <b>' + f.applicable_count + '</b></span>',
+      '<span class="stat">已具备 <b>' + f.satisfied_count + '</b></span>',
+      '<span class="stat">覆盖率 <b>' + (f.coverage.ratio * 100).toFixed(1) + '%</b></span>',
+      '<span class="stat">风险条目 <b>' + f.counts.findings_total + '</b></span>',
+      '<span class="stat">阻断 <b>' + f.counts.blocking + '</b></span>',
+      '<span class="stat">结论 <b>' + escapeHtml(f.conclusion) + '</b></span>'
+    ].join("");
+    $("flows").innerHTML = "<table><thead><tr><th>编号</th><th>数据流</th>" +
+      "<th>主体</th><th>敏感</th><th>跨境</th><th>保存月数</th></tr></thead><tbody>" +
+      f.flows_summary.map((row) => "<tr><td>" + escapeHtml(row.flow_id) + "</td><td>" +
+        escapeHtml(row.name) + "</td><td>" + escapeHtml(row.subjects.join("、")) +
+        "</td><td>" + (row.sensitive ? "是" : "否") + "</td><td>" +
+        (row.cross_border ? "是" : "否") + "</td><td>" +
+        (row.retention_months === null ? "未约定" : row.retention_months) +
+        "</td></tr>").join("") + "</tbody></table>";
+    $("checks").innerHTML = "<table><thead><tr><th>编号</th><th>检查项</th>" +
+      "<th>状态</th><th>等级</th><th>阻断</th></tr></thead><tbody>" +
+      f.checks.map((row) => {
+        const cls = row.severity === "高" ? "high" :
+          (row.severity === "中" ? "mid" : "low");
+        return "<tr><td>" + escapeHtml(row.check_id) + "</td><td>" +
+          escapeHtml(row.title) + "</td><td>" + escapeHtml(row.status) +
+          "</td><td>" + (row.severity ? '<span class="badge ' + cls + '">' +
+            row.severity + "</span>" : "—") + "</td><td>" +
+          (row.blocking ? "是" : "否") + "</td></tr>";
+      }).join("") + "</tbody></table>";
+    $("facts").classList.remove("hidden");
+  }
+
+  function renderReview(bundle) {
+    const review = bundle.review;
+    $("summary").textContent = review.summary;
+    $("notes").innerHTML = "<table><thead><tr><th>条目</th><th>等级</th>" +
+      "<th>数据流</th><th>风险点</th><th>影响范围</th></tr></thead><tbody>" +
+      review.risk_notes.map((note) => {
+        const cls = note.severity === "高" ? "high" :
+          (note.severity === "中" ? "mid" : "low");
+        return "<tr><td>" + escapeHtml(note.finding_id) + "</td><td>" +
+          '<span class="badge ' + cls + '">' + note.severity + "</span></td><td>" +
+          escapeHtml(note.flow_ids.join("、") || "组织级") + "</td><td>" +
+          escapeHtml(note.risk_point) + "</td><td>" + escapeHtml(note.exposure) +
+          "</td></tr>";
+      }).join("") + "</tbody></table>";
+    $("actions").innerHTML = review.actions.map((action) =>
+      '<div class="action"><header><b>' + action.step_no + ". " +
+      escapeHtml(action.title) + "</b></header>" +
+      '<div class="meta">检查项 ' + escapeHtml(action.check_id) + "｜责任方 " +
+      escapeHtml(action.owner) + "｜时限 " + action.due_days + " 天｜覆盖 " +
+      escapeHtml(action.finding_ids.join("、")) + "</div>" +
+      '<textarea data-step="' + action.step_no + '" spellcheck="false">' +
+      escapeHtml(action.detail) + "</textarea></div>").join("");
+    $("wordings").innerHTML = "<table><thead><tr><th>条目</th><th>场景</th>" +
+      "<th>话术</th></tr></thead><tbody>" + review.wordings.map((item) =>
+        "<tr><td>" + escapeHtml(item.finding_id) + "</td><td>" +
+        escapeHtml(item.channel) + "</td><td>" + escapeHtml(item.text) +
+        "</td></tr>").join("") + "</tbody></table>";
+    $("review-body").classList.remove("hidden");
+    $("do-confirm").disabled = false;
+  }
+
+  $("load-sample").addEventListener("click", async () => {
+    clearError("intake-error");
+    const data = await (await fetch("/api/sample")).json();
+    $("case-input").value = JSON.stringify(data, null, 2);
+    $("intake-hint").textContent = "样例已载入，可先校验再生成。";
+  });
+
+  $("do-intake").addEventListener("click", async () => {
+    clearError("intake-error");
+    $("do-review").disabled = true;
+    try {
+      const parsed = JSON.parse($("case-input").value);
+      const bundle = await post("/api/intake", parsed);
+      state.case = parsed;
+      state.facts = bundle;
+      renderFacts(bundle);
+      $("intake-hint").textContent = "事实已生成：" + bundle.hard_fact_summary.conclusion;
+      $("do-review").disabled = false;
+      setStep(1);
+    } catch (error) {
+      showError("intake-error", String(error.message || error));
+    }
+  });
+
+  $("do-review").addEventListener("click", async () => {
+    clearError("review-error");
+    $("review-hint").textContent = "调用模型中…";
+    try {
+      const bundle = await post("/api/review", { case: state.case });
+      state.bundle = bundle;
+      renderReview(bundle);
+      $("review-hint").textContent = "模型输出已通过门禁。";
+      setStep(2);
+    } catch (error) {
+      $("review-hint").textContent = "";
+      showError("review-error", "生成失败：" + String(error.message || error));
+    }
+  });
+
+  $("apply-edits").addEventListener("click", async () => {
+    clearError("review-error");
+    const edits = {};
+    document.querySelectorAll("#actions textarea").forEach((node) => {
+      const step = node.getAttribute("data-step");
+      const original = state.bundle.review.actions
+        .find((action) => String(action.step_no) === step);
+      if (original && node.value !== original.detail) {
+        edits[step] = node.value;
+      }
+    });
+    if (!Object.keys(edits).length) {
+      $("edit-hint").textContent = "没有改动。";
+      return;
+    }
+    try {
+      const bundle = await post("/api/review/edit", { bundle: state.bundle, edits });
+      state.bundle = bundle;
+      renderReview(bundle);
+      $("edit-hint").textContent = "已应用 " + Object.keys(edits).length + " 处改写并通过门禁。";
+    } catch (error) {
+      showError("review-error", "改写未通过：" + String(error.message || error));
+    }
+  });
+
+  $("do-confirm").addEventListener("click", async () => {
+    clearError("confirm-error");
+    try {
+      const record = await post("/api/confirm", { case: state.case, bundle: state.bundle });
+      state.record = record;
+      $("assessment-id").textContent = record.assessment_id;
+      $("dl-md").href = "/api/assessments/" + record.assessment_id + "/export.md";
+      $("dl-json").href = "/api/assessments/" + record.assessment_id + "/export.json";
+      $("confirm-hint").textContent = "已确认保存。";
+      $("confirm-body").classList.remove("hidden");
+      setStep(3);
+    } catch (error) {
+      showError("confirm-error", "确认失败：" + String(error.message || error));
+    }
+  });
+</script>
 </body>
 </html>

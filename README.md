@@ -1,60 +1,65 @@
-# 隐私合规
+# 隐私合规（privacy-compliance）
 
-合规自查，面向中小企业。本仓从「法务/合规」场景的独立任务出发，不做通用聊天壳。
+面向中小企业的**合规自查**工具：输入数据流台账与制度记录，输出「数据处理整改行动清单」。
+它做的是风险体检，不出法律意见，也不替代监管认定。
 
-## 当前阶段
+## 做什么
 
-阶段 A：原创骨架已建立。运行时模型核心路径尚未实现，正式结果不得由规则假装完成。当前 CLI/Web 只提供输入校验、硬事实摘要与 `model_pending` 草稿壳，后续阶段 B 才补齐真实模型调用、确认保存和导出。
-
-## 核心模型任务
-
-> 根据数据流识别适用检查项和整改顺序
-
-正式产物：数据处理整改行动清单
-
-模型负责语义判断、证据选择、归因、分办或生成内容；金额、比率、阈值、资格等硬条件由程序先算，模型不得改写。无模型、超时、非法输出或未知引用时保留输入和失败状态，不伪造成功。
-
-## 硬事实与来源
-
-个保法/GDPR 检查项清单+数据流规则。样例为合成数据，只用于契约测试，不代表实时数据库；正式使用须标注地区、生效日期、版本和来源。
+1. **程序先算**：按数据流关口识别适用检查项（个保法 / GDPR 双口径，26 项），
+   核对证据单元，给出状态（已具备 / 部分 / 缺失）、等级、阻断标记、风险分与结论。
+2. **程序定顺序**：按 P1/P2/P3 与依赖关系（告知先于同意、影响评估先于出境、
+   负责人先于事件响应等）生成顺序约束，模型不得违反。
+3. **模型后写**：运行时模型在给定事实内写风险点、整改行动详情与沟通话术，
+   经七类门禁校验后才可确认保存。
+4. **人工确认**：行动详情可改写，改写后重跑同一套门禁并留痕；
+   确认时重算输入、硬事实、模型输出三段摘要并核对确认版哈希。
 
 ## 快速开始
 
 ```bash
-python -m venv .venv
-. .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
-python -m privacy_compliance intake --input examples/privacy-compliance-case.json --out draft.json
-uvicorn privacy_compliance.iface.web:app --reload
+uv venv .venv && uv pip install -e ".[dev]"
+.venv/bin/privacy_compliance doctor
+.venv/bin/privacy_compliance intake -i examples/privacy-compliance-case.json -o facts.json
+export LLM_BASE_URL=... LLM_MODEL=... LLM_API_KEY=...
+.venv/bin/privacy_compliance review -i examples/privacy-compliance-case.json -o bundle.json
+.venv/bin/privacy_compliance confirm -i examples/privacy-compliance-case.json \
+  -b bundle.json -o record.json
+.venv/bin/privacy_compliance export -a <assessment_id> -f md -o assessment.md
 ```
 
-- CLI 独立读取 JSON 输入，写出 `model_pending` 草稿，并对缺失字段返回退出码 2。
-- Web 提供 `GET /`、`POST /intake` 与 `GET /healthz`，返回同一领域草稿结构。
-- `python -m privacy_compliance doctor` 检查包版本和样例可读性。
+未配置模型时 `review` 以退出码 3 失败且不写文件；模型调用失败为 4，
+输出不合规为 5，输入非法为 2。
 
-## 输入样例
+## Web 工作台
 
-`examples/privacy-compliance-case.json` 为合成契约样例，结构包含 `case_id`、`title`、`context`、`facts`、`sources`。请勿把它当作真实业务记录。
-
-## 目录
-
-```text
-privacy_compliance/
-  domain/       输入校验与草稿壳
-  iface/        Typer CLI / FastAPI Web
-  templates/    Web 首页
-examples/       合成输入
-docs/           商用标准、AI 能力边界、构建状态
-tests/          契约测试
+```bash
+uvicorn privacy_compliance.iface.web:app --port 8768
 ```
 
-## 开发边界
+三步：载入数据流 → 生成行动清单（可改写详情）→ 确认并导出。
+端点包括 `/api/intake`、`/api/review`、`/api/review/edit`、`/api/confirm`、
+`/api/assessments/{id}` 与 `json`/`md` 导出。
 
-- Python 3.10+；依赖用途与运行/开发区分见 `pyproject.toml`。
-- 不在仓库内提交真实 Key；`.env.example` 仅列变量名。
-- 阶段 B 起用合成 OpenAI 兼容 HTTP 端点跑通真实模型路径，真实模型效果另行记录。
-- 商用标准全文见 `docs/PRODUCT_STANDARD.md`，能力边界见 `docs/AI_CAPABILITIES.md`。
+## 输入与产物
 
-## 作者
+- 输入：组织信息（法域、主体数量、负责人、事件预案等）、数据流（主体、类别、
+  合法性基础、接收方、跨境、留存、自动化决策、安全措施）、制度清单、来源版本。
+- 产物：检查项总览、缺口证据、优先级与顺序约束、整改行动清单、风险点批注、
+  整改话术、摘要与边界。
 
-罗之之 · GitHub @wushiyi105-jpg · 15071889700
+## 边界
+
+- 硬条件（检查项适用、状态、等级、风险分、顺序）由程序计算，模型不能改写。
+- 模型输出必须通过键集、等级、流集合、顺序、覆盖、数字与措辞七类门禁。
+- 样例为合成数据；正式使用须替换为授权数据并标注来源版本。
+- 本工具不构成法律意见。
+
+## 开发
+
+```bash
+ruff check .
+pytest -q
+```
+
+CI 在 Python 3.10 / 3.12 双版本运行 Lint、测试、wheel 外置安装、未配置模型失败
+与 Web 启动冒烟，并上传 JUnit 与合成 HTTP 证据。
