@@ -3,7 +3,7 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [project]
-name = "hegui"
+name = "privacy_compliance"
 version = "0.1.0"
 description = "隐私合规：合规自查，面向中小企业"
 readme = "README.md"
@@ -26,10 +26,10 @@ dev = [
 ]
 
 [project.scripts]
-hegui = "hegui.iface.cli:app"
+privacy_compliance = "privacy_compliance.iface.cli:app"
 
 [tool.hatch.build.targets.wheel]
-packages = ["hegui"]
+packages = ["privacy_compliance"]
 
 [tool.ruff]
 line-length = 100
@@ -39,4 +39,4 @@ target-version = "py310"
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["hegui"]
+known-first-party = ["privacy_compliance"]

@@ -20,8 +20,8 @@ The model performs semantic judgement, evidence selection, attribution, routing,
 python -m venv .venv
 . .venv/bin/activate
 pip install -e ".[dev]"
-python -m hegui intake --input examples/hegui-case.json --out draft.json
-uvicorn hegui.iface.web:app --reload
+python -m privacy_compliance intake --input examples/privacy-compliance-case.json --out draft.json
+uvicorn privacy_compliance.iface.web:app --reload
 ```
 
 ## Author

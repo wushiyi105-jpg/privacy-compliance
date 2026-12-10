@@ -1,4 +1,4 @@
-"""Deterministic validation and stage-A draft shell for hegui."""
+"""Deterministic validation and stage-A draft shell for privacy_compliance."""
 from __future__ import annotations
 
 import hashlib
