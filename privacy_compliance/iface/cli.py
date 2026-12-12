@@ -66,6 +66,36 @@ def intake(
 
 
 @app.command()
+def agent(
+    input_path: Annotated[Path, typer.Option("--input", "-i", exists=True, dir_okay=False)],
+    out: Annotated[Path, typer.Option("--out", "-o", dir_okay=False)],
+) -> None:
+    """运行时模型先查只读工具，再写风险说明与整改行动。"""
+    from privacy_compliance.domain.engine import run_agent_review
+
+    try:
+        case = load_case(input_path)
+        bundle = run_agent_review(case)
+    except ModelConfigError as exc:
+        console.print(f"[red]模型未配置：{exc}[/red]")
+        raise typer.Exit(EXIT_CONFIG) from exc
+    except ModelCallError as exc:
+        console.print(f"[red]模型调用失败：{exc}[/red]")
+        raise typer.Exit(EXIT_CALL) from exc
+    except (ModelOutputError, CaseValidationError, ValueError, json.JSONDecodeError) as exc:
+        console.print(f"[red]模型输出不合规：{exc}[/red]")
+        raise typer.Exit(EXIT_OUTPUT) from exc
+    _write(out, bundle)
+    summary = bundle["plan"]["summary"]
+    console.print(f"[green]已写出整改清单：{out}[/green]")
+    console.print(
+        f"决策 {summary['step_count']} 步｜工具 {summary['tool_calls']} 次"
+        f"｜行动 {len(bundle['review']['actions'])}"
+        f"｜话术 {len(bundle['review']['wordings'])}"
+    )
+
+
+@app.command()
 def review(
     input_path: Annotated[Path, typer.Option("--input", "-i", exists=True, dir_okay=False)],
     out: Annotated[Path, typer.Option("--out", "-o", dir_okay=False)],

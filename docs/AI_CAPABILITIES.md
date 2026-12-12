@@ -40,3 +40,12 @@
 - 证据包含输入、硬事实、模型输出、确认版四段摘要。
 
 本仓不声称在真实企业数据上验证过合规结论；合成样例只用于工程验证。
+
+
+## 阶段 C：运行时模型先查后写
+
+- 入口：`POST /api/agent`、CLI `privacy-compliance agent`。
+- 协议：模型每步只能选一个只读工具（`privacy_profile`、`flow_detail`、`check_detail`、`finding_detail`、`policy_detail`、`evidence_lookup`、`source_lookup`），上限 5 步；给出 final 前必须至少成功调用一次工具。
+- final 输出通过等级、风险条目集合、整改顺序、责任方、时限、覆盖与数字门禁后才可确认。
+- 确认时重放每个成功工具调用，并逐条比对 `observation_sha256`；输入或检查基线哈希改动即拒绝。
+- `plan.trace`、`capabilities`、`model_run` 随记录保存，JSON/Markdown 导出可复核。

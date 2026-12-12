@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block body %}
+<section class="hero">
+  <p class="eyebrow">数据处理合规自查</p>
+  <h1>先查清缺了哪条、哪句有风险，再写有原文引用的谈判修订</h1>
+  <p class="lead">程序按 18 项检查项与 6 条检查规则逐条核对，给出覆盖缺口、风险分与等级；运行时模型必须先查风险条目、条款原文、证据与口径来源，再写影响说明、修订对照与行动清单，输出数据处理整改行动清单。</p>
+  <div class="actions"><a class="btn primary" href="/app">打开工作台</a><a class="btn" href="/assistant">看模型对照</a><span class="muted">确认并保存前需通过门禁。</span></div>
+</section>
+<section class="panel">
+  <h2>四能力落位</h2>
+  <table class="stack">
+    <thead><tr><th>能力</th><th>谁做</th><th>产物</th></tr></thead>
+    <tbody>
+      <tr><td data-label="能力">判断</td><td data-label="谁做">程序 + 模型解释</td><td data-label="产物">21 项覆盖与风险等级</td></tr>
+      <tr><td data-label="能力">解释</td><td data-label="谁做">运行时模型</td><td data-label="产物">逐条影响与谈判方向</td></tr>
+      <tr><td data-label="能力">生成</td><td data-label="谁做">运行时模型</td><td data-label="产物">修订前原文 / 修订后文本 / 理由</td></tr>
+      <tr><td data-label="能力">规划</td><td data-label="谁做">运行时模型</td><td data-label="产物">tool-or-final，最多 5 步</td></tr>
+    </tbody>
+  </table>
+</section>
+{% endblock %}

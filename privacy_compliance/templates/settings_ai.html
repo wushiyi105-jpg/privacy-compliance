@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block body %}
+<section class="headline">
+  <p class="eyebrow">BYOK</p>
+  <h1>运行时模型设置</h1>
+  <p class="muted">Key 加密保存在本机 SQLite，只回显尾四位；不写入日志与记录。</p>
+</section>
+<section class="panel">
+  <form id="settings-form">
+    <label>Base URL<input id="base_url" value="{{ view.base_url }}" placeholder="https://api.example.com/v1"></label>
+    <label>模型<input id="model" value="{{ view.model }}" placeholder="glm-4.6"></label>
+    <label>API Key<input id="api_key" type="password" placeholder="{{ view.key_masked or 'sk-...' }}"></label>
+    <div class="actions">
+      <button class="btn primary" type="submit">保存</button>
+      <button class="btn" type="button" id="probe">探测</button>
+      <button class="btn" type="button" id="clear">清除 Key</button>
+    </div>
+  </form>
+  <p class="status" id="settings-status">当前来源：{{ view.source }} · {{ view.key_masked or "未配置 Key" }}</p>
+</section>
+<script src="/static/settings.js" defer></script>
+{% endblock %}

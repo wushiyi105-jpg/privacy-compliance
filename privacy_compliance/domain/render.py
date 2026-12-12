@@ -131,7 +131,7 @@ def render_markdown(record: dict[str, Any]) -> str:
         lines.append(f"{action['step_no']}. **{action['title']}**：{action['detail']}")
     lines.append("")
 
-    lines.append("## 七、风险点批注")
+    lines.append("## 七、逐条风险说明")
     lines.append("")
     note_rows = [
         [
@@ -161,7 +161,7 @@ def render_markdown(record: dict[str, Any]) -> str:
     lines.append("- 模型负责：在给定事实内定位具体风险点、撰写整改动作与沟通话术，"
                  "不得改写等级、顺序与结论。")
     lines.append(f"- 模型调用：{record['model_run']['model']}｜"
-                 f"{record['model_run']['elapsed_ms']} ms｜"
+                 f"{record['model_run'].get('decisions', '-')} 次决策｜"
                  f"状态 {record['model_run']['status']}")
     lines.append(f"- 是否人工改写：{'是' if record['edited'] else '否'}"
                  f"（{len(record['edit_log'])} 处）")

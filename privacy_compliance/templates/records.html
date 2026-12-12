@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block body %}
+<section class="headline">
+  <p class="eyebrow">清单库</p>
+  <h1>已确认的整改行动</h1>
+  <p class="muted">只显示已保存的记录；合成样例数据流与检查项均为虚构。</p>
+</section>
+<section class="panel">
+  <table class="stack">
+    <thead><tr><th>编号</th><th>标题</th><th>风险档</th><th>条目</th><th>时间</th></tr></thead>
+    <tbody id="records-table"></tbody>
+  </table>
+</section>
+{% endblock %}

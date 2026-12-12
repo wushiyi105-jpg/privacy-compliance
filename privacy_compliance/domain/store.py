@@ -86,3 +86,10 @@ class AssessmentStore:
         with closing(self._connect()) as conn, conn:
             row = conn.execute("SELECT COUNT(*) FROM assessments").fetchone()
         return int(row[0]) if row else 0
+
+    def list(self, limit: int = 50) -> list[dict[str, Any]]:
+        with closing(self._connect()) as conn, conn:
+            rows = conn.execute(
+                "SELECT record_json FROM assessments ORDER BY created_at DESC LIMIT ?", (limit,)
+            ).fetchall()
+        return [json.loads(row[0]) for row in rows]

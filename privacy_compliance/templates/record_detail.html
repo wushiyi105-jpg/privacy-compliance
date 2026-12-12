@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block body %}
+{% set facts = record.hard_facts %}
+{% set review = record.review %}
+<section class="headline">
+  <p class="eyebrow">数据处理整改行动清单</p>
+  <h1>{{ facts.title }}</h1>
+  <p class="muted">{{ record.case_id }} · 风险分 {{ facts.risk.score }} · {{ facts.risk.band }} · 覆盖率 {{ (facts.coverage.ratio * 100) | round(0) }}%</p>
+  <div class="actions"><a class="btn" href="/export.md?assessment_id={{ record.assessment_id }}">导出 Markdown</a><a class="btn" href="/export.json?assessment_id={{ record.assessment_id }}">导出 JSON</a></div>
+</section>
+<section class="panel"><h2>结论</h2><p>{{ review.summary }}</p><p class="muted">{{ facts.conclusion }}</p></section>
+<section class="panel">
+  <h2>逐条风险说明</h2>
+  <table class="stack">
+    <thead><tr><th>条目</th><th>等级</th><th>风险机理</th><th>后果</th></tr></thead>
+    <tbody>
+      {% for note in review.risk_notes %}
+      <tr><td data-label="条目">{{ note.finding_id }}</td><td data-label="等级">{{ note.severity }}</td><td data-label="风险机理">{{ note.risk_point }}</td><td data-label="后果">{{ note.exposure }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+<section class="panel">
+  <h2>整改顺序</h2>
+  {% for action in review.actions %}
+  <div class="rev"><h3>步骤 {{ action.step_no }} · {{ action.title }}（{{ action.tier }} · {{ action.owner }} · {{ action.due_days }} 天）</h3>
+    <p>{{ action.detail }}</p>
+    <p class="muted">{{ action.check_id }} · 覆盖 {{ action.finding_ids | join("、") }}</p>
+  </div>
+  {% endfor %}
+</section>
+<section class="panel">
+  <h2>告知措辞</h2>
+  <ul>{% for wording in review.wordings %}<li><strong>{{ wording.channel }}</strong>：{{ wording.text }}</li>{% endfor %}</ul>
+</section>
+<section class="panel">
+  <h2>校验与追溯</h2>
+  <p class="muted">模型链路：{{ record.model_run.status }} · 决策 {{ record.model_run.decisions or "-" }} 步</p>
+  <p class="code">input {{ record.input_sha256[:12] }} · facts {{ record.hard_facts_sha256[:12] }} · final {{ record.final_output_sha256[:12] }}</p>
+</section>
+{% endblock %}

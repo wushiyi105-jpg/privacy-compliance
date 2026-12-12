@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import uuid
 from collections.abc import Callable
@@ -19,13 +20,25 @@ from privacy_compliance.domain.facts import build_draft, load_case
 from privacy_compliance.domain.model import (
     ModelConfigError,
     ModelOutputError,
+    _endpoint,
+    chat_json,
+    model_config,
     model_status,
+    planner_messages,
     run_model,
     validate_action_edits,
     validate_model_output,
 )
+from privacy_compliance.domain.plan import (
+    PlanError,
+    explain_trace,
+    plan_summary,
+    run_plan,
+    validate_plan,
+)
 from privacy_compliance.domain.render import render_markdown
 from privacy_compliance.domain.store import AssessmentStore
+from privacy_compliance.domain.tools import TOOL_STEP_LIMIT, TOOL_VERSION, ToolRegistry
 
 Runner = Callable[[dict[str, Any]], tuple[dict[str, Any], dict[str, Any]]]
 
@@ -94,6 +107,92 @@ def review_case(case: dict[str, Any], runner: Runner | None = None) -> dict[str,
     }
 
 
+
+def request_host(config: dict[str, str]) -> str:
+    from urllib.parse import urlparse
+
+    return urlparse(_endpoint(config["base_url"])).netloc
+
+
+def run_agent_review(case: dict[str, Any], decide: Any = None) -> dict[str, Any]:
+    """运行时模型先查只读工具，再写风险说明与整改行动。"""
+    draft = build_draft(case)
+    if decide is None:
+        config = model_config()
+
+        def decide(state: dict[str, Any], trace: list[dict[str, Any]]) -> dict[str, Any]:
+            return chat_json(planner_messages(draft, state), config=config)
+
+    else:
+        config = {
+            "model": "synthetic",
+            "base_url": "http://127.0.0.1",
+            "api_key": "",
+            "timeout": 10,
+        }
+    review, trace = run_plan(draft, case, decide)
+    summary = plan_summary(trace)
+    summary["output_sha256"] = sha256_value(review)
+    capabilities = {
+        "judgement": {
+            "where": "risk_notes 覆盖全部待整改条目，等级与流集合等于程序基线",
+            "evidence": "findings + checks + blocking_finding_ids",
+        },
+        "explanation": {
+            "where": "explanation 逐步说明查了什么、看到什么",
+            "step_count": len(trace),
+        },
+        "generation": {
+            "where": "summary + risk_notes + actions + wordings 中文成文",
+            "points": len(review["actions"]),
+            "channels": sorted({item["channel"] for item in review["wordings"]}),
+        },
+        "planning": {
+            "where": "run_plan 的 tool-or-final 协议",
+            "tool_version": TOOL_VERSION,
+            "step_limit": TOOL_STEP_LIMIT,
+            "tool_calls": summary["tool_calls"],
+        },
+    }
+    probe_state = {"step": 1, "tools": ToolRegistry(draft, case).describe(), "trace": []}
+    model_run = {
+        "run_id": str(uuid.uuid4()),
+        "provider": "openai-compatible",
+        "model": config["model"],
+        "host": request_host(config),
+        "temperature": 0,
+        "response_format": "json_object",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "request_sha256": sha256_value(planner_messages(draft, probe_state)),
+        "output_sha256": summary["output_sha256"],
+        "status": "validated",
+        "decisions": len(trace),
+    }
+    return {
+        "bundle_version": "0.3",
+        "stage": "agent",
+        "status": "review_ready",
+        "case": copy.deepcopy(case),
+        "draft": draft,
+        "review": review,
+        "model_output": copy.deepcopy(review),
+        "explanation": explain_trace(trace),
+        "plan": {"trace": trace, "summary": summary},
+        "capabilities": capabilities,
+        "model_run": model_run,
+        "input_sha256": draft["input_sha256"],
+        "hard_facts_sha256": draft["hard_facts_sha256"],
+        "model_output_sha256": summary["output_sha256"],
+        "edited": False,
+        "findings": draft["findings"],
+        "evidence": draft["evidence"],
+        "source_refs": draft["source_refs"],
+        "notice": (
+            "这是待确认的数据处理整改行动清单；文字可按组织口径微调，"
+            "仍需通过等级、顺序、覆盖与数字门禁后才能确认保存。"
+        ),
+    }
+
 def apply_action_edits(bundle: dict[str, Any], edits: dict[str, str]) -> dict[str, Any]:
     if bundle.get("status") != "reviewed":
         raise CaseValidationError("只有已复核的清单才能改写行动")
@@ -146,6 +245,34 @@ def confirm_bundle(
     expected_final = sha256_value(validated)
     if bundle.get("final_output_sha256") not in (None, expected_final):
         raise ModelOutputError("确认版本哈希与内容不一致")
+
+    plan_doc = bundle.get("plan")
+    if bundle.get("stage") == "agent":
+        if not isinstance(plan_doc, dict) or not isinstance(plan_doc.get("trace"), list):
+            raise ModelOutputError("agent bundle must carry plan.trace")
+        try:
+            validate_plan(plan_doc["trace"], final_review, draft)
+        except (PlanError, ModelOutputError) as exc:
+            raise ModelOutputError(f"plan validation failed: {exc}") from exc
+        summary = plan_doc.get("summary")
+        if not isinstance(summary, dict) or summary.get("output_sha256") != sha256_value(
+            model_output
+        ):
+            raise ModelOutputError("plan summary output_sha256 does not match review")
+        if not isinstance(bundle.get("capabilities"), dict) or not bundle["capabilities"]:
+            raise ModelOutputError("agent bundle must carry capabilities")
+        registry = ToolRegistry(draft, case)
+        for step in plan_doc["trace"]:
+            if not isinstance(step, dict) or step.get("action") != "tool" or not step.get("ok"):
+                continue
+            try:
+                replayed = registry.call(step["tool"], step["args"])
+            except Exception as exc:  # noqa: BLE001
+                raise ModelOutputError(f"plan tool replay failed: {exc}") from exc
+            if replayed["observation_sha256"] != step.get("observation_sha256"):
+                raise ModelOutputError(
+                    "plan observation_sha256 does not match replayed tool result"
+                )
 
     record = {
         "assessment_id": _resolve_assessment_id(bundle),

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "privacy_compliance"
-version = "0.2.0"
+version = "0.4.0"
 description = "隐私合规：面向中小企业的合规自查"
 readme = "README.md"
 requires-python = ">=3.10"

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">隐私合规整改 <small>v{{ version }}</small></a>
+  <nav>
+    <a class="{{ 'on' if active == 'app' }}" href="/app">工作台</a>
+    <a class="{{ 'on' if active == 'records' }}" href="/records">清单库</a>
+    <a class="{{ 'on' if active == 'assistant' }}" href="/assistant">模型对照</a>
+    <a class="{{ 'on' if active == 'settings' }}" href="/settings/ai">模型设置</a>
+    <a class="{{ 'on' if active == 'help' }}" href="/help">帮助</a>
+  </nav>
+</header>
+<main>
+{% block body %}{% endblock %}
+</main>
+<footer><p><span>{{ difference }}</span> · 合成样例，不构成法律意见。</p></footer>
+<script src="/static/app.js" defer></script>
+</body>
+</html>

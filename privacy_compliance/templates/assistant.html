@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block body %}
+<section class="headline">
+  <p class="eyebrow">模型对照</p>
+  <h1>同一份数据流的两种跑法</h1>
+  <p class="muted">先用规则出检查基线，再让运行时模型先查工具后写批注。</p>
+</section>
+<section class="panel">
+  <table class="stack">
+    <thead><tr><th>阶段</th><th>谁做</th><th>是否可改风险等级</th></tr></thead>
+    <tbody>
+      <tr><td data-label="阶段">规则体检</td><td data-label="谁做">程序</td><td data-label="可改等级">否，基线固定</td></tr>
+      <tr><td data-label="阶段">先查</td><td data-label="谁做">运行时模型</td><td data-label="可改等级">否，只读观测</td></tr>
+      <tr><td data-label="阶段">后写</td><td data-label="谁做">运行时模型</td><td data-label="可改等级">否，等级必须等于基线</td></tr>
+      <tr><td data-label="阶段">确认</td><td data-label="谁做">程序</td><td data-label="可改等级">重放工具并核对观测 SHA</td></tr>
+    </tbody>
+  </table>
+</section>
+{% endblock %}
