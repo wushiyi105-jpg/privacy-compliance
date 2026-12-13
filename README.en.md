@@ -43,4 +43,4 @@ Exit codes: 2 invalid input, 3 model unconfigured, 4 model call failed, 5 output
 
 ## Author
 
-Luo Zhizhi · GitHub @wushiyi105-jpg · 15071889700
+Genevieve Archer · GitHub @wuGenevieve Archer105-jpg · JohnAbuhl@outlook.com

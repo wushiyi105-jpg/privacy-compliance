@@ -9,7 +9,7 @@ description = "隐私合规：面向中小企业的合规自查"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "罗之之", email = "15071889700@example.com" }]
+authors = [{ name = "Genevieve Archer", email = "JohnAbuhl@outlook.com" }]
 dependencies = [
   "fastapi>=0.115,<1",
   "uvicorn>=0.30,<1",

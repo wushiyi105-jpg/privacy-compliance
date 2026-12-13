@@ -65,3 +65,5 @@ pytest -q
 
 CI 在 Python 3.10 / 3.12 双版本运行 Lint、测试、wheel 外置安装、未配置模型失败
 与 Web 启动冒烟，并上传 JUnit 与合成 HTTP 证据。
+
+Genevieve Archer · GitHub @wushiyi105-jpg · JohnAbuhl@outlook.com
