@@ -184,6 +184,8 @@ def run_agent_review(case: dict[str, Any], decide: Any = None) -> dict[str, Any]
         "bundle_version": "0.3",
         "stage": "agent",
         "status": "review_ready",
+        "artifact_kind": ARTIFACT_KIND,
+        "model_task": MODEL_TASK,
         "case": copy.deepcopy(case),
         "draft": draft,
         "review": review,
