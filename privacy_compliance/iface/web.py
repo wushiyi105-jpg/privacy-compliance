@@ -165,10 +165,8 @@ def api_confirm(payload: dict[str, Any] = JSON_BODY) -> dict[str, Any]:
     if not isinstance(case, dict) or not isinstance(bundle, dict):
         raise HTTPException(status_code=422, detail="需要 case 与 bundle 对象")
     try:
-        if bundle.get("stage") == "agent":
-            return confirm_bundle(case, bundle, store)
         edits = payload.get("action_edits") or payload.get("edits") or {}
-        if bundle.get("status") == "reviewed" and edits:
+        if bundle.get("status") in {"reviewed", "review_ready"} and edits:
             return confirm_bundle(case, apply_action_edits(bundle, edits), store)
         return confirm_bundle(case, bundle, store)
     except (ModelOutputError, CaseValidationError) as exc:
@@ -215,7 +213,10 @@ def settings_save(payload: dict[str, Any] = JSON_BODY) -> dict[str, Any]:
     api_key = payload.get("api_key")
     if api_key is not None and not isinstance(api_key, str):
         raise HTTPException(status_code=422, detail="api_key 必须是字符串")
-    return save_settings(base_url, model, api_key)
+    try:
+        return save_settings(base_url, model, api_key)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.delete("/settings/ai/key")

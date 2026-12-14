@@ -28,8 +28,16 @@ jobs:
       - name: Test
         env:
           PRIVACY_COMPLIANCE_SYNTHETIC_EVIDENCE: ${{ github.workspace }}/synthetic-http-evidence.json
+          PRIVACY_COMPLIANCE_EVIDENCE_DIR: ${{ github.workspace }}/test-evidence
           PRIVACY_COMPLIANCE_DB: ${{ github.workspace }}/pytest.db
         run: pytest -q --junitxml=junit.xml
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-evidence-${{ matrix.python-version }}
+          path: test-evidence/
+          if-no-files-found: warn
       - name: Upload JUnit
         if: always()
         uses: actions/upload-artifact@v4

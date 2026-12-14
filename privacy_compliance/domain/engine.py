@@ -21,6 +21,7 @@ from privacy_compliance.domain.model import (
     ModelConfigError,
     ModelOutputError,
     _endpoint,
+    base_request_sha256,
     chat_json,
     model_config,
     model_status,
@@ -30,15 +31,15 @@ from privacy_compliance.domain.model import (
     validate_model_output,
 )
 from privacy_compliance.domain.plan import (
-    PlanError,
     explain_trace,
     plan_summary,
+    planner_request_sha256,
     run_plan,
     validate_plan,
 )
 from privacy_compliance.domain.render import render_markdown
 from privacy_compliance.domain.store import AssessmentStore
-from privacy_compliance.domain.tools import TOOL_STEP_LIMIT, TOOL_VERSION, ToolRegistry
+from privacy_compliance.domain.tools import TOOL_STEP_LIMIT, TOOL_VERSION
 
 Runner = Callable[[dict[str, Any]], tuple[dict[str, Any], dict[str, Any]]]
 
@@ -80,38 +81,69 @@ def make_assessment_bundle(case: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _reviewed_base_bundle(
+    case: dict[str, Any], review: dict[str, Any], run: dict[str, Any]
+) -> dict[str, Any]:
+    bundle = make_assessment_bundle(case)
+    draft = build_draft(case)
+    model_sha = sha256_value(review)
+    bundle.update(
+        {
+            "status": "reviewed",
+            "stage": "base",
+            "bundle_version": "0.2",
+            "case": copy.deepcopy(case),
+            "draft": draft,
+            "model_input": draft["model_input"],
+            "model_output_sha256": model_sha,
+            "final_output_sha256": model_sha,
+            "edited": False,
+            "action_edit_log": [],
+            "model_output": json.loads(json.dumps(review, ensure_ascii=False)),
+            "review": review,
+            "model_run": run,
+        }
+    )
+    return bundle
+
+
 def review_case(case: dict[str, Any], runner: Runner | None = None) -> dict[str, Any]:
     draft = build_draft(case)
     runner = runner or run_model
     review, run = runner(draft)
-    return {
-        "status": "reviewed",
-        "case_id": draft["case_id"],
-        "artifact_kind": ARTIFACT_KIND,
-        "model_task": MODEL_TASK,
-        "input_sha256": draft["input_sha256"],
-        "hard_facts_sha256": draft["hard_facts_sha256"],
-        "model_output_sha256": sha256_value(review),
-        "final_output_sha256": sha256_value(review),
-        "edited": False,
-        "action_edit_log": [],
-        "hard_facts": draft["hard_facts"],
-        "model_input": draft["model_input"],
-        "model_output": json.loads(json.dumps(review, ensure_ascii=False)),
-        "review": review,
-        "model_run": run,
-        "findings": draft["findings"],
-        "evidence": draft["evidence"],
-        "source_refs": draft["source_refs"],
-        "notice": draft["notice"],
-    }
-
+    return _reviewed_base_bundle(case, review, run)
 
 
 def request_host(config: dict[str, str]) -> str:
     from urllib.parse import urlparse
 
     return urlparse(_endpoint(config["base_url"])).netloc
+
+
+def _agent_capabilities(
+    review: dict[str, Any], trace: list[dict[str, Any]], summary: dict[str, Any]
+) -> dict[str, Any]:
+    return {
+        "judgement": {
+            "where": "risk_notes 覆盖全部待整改条目，等级与流集合等于程序基线",
+            "evidence": "findings + checks + blocking_finding_ids",
+        },
+        "explanation": {
+            "where": "explanation 逐步说明查了什么、看到什么",
+            "step_count": len(trace),
+        },
+        "generation": {
+            "where": "summary + risk_notes + actions + wordings 中文成文",
+            "points": len(review["actions"]),
+            "channels": sorted({item["channel"] for item in review["wordings"]}),
+        },
+        "planning": {
+            "where": "run_plan 的 tool-or-final 协议",
+            "tool_version": TOOL_VERSION,
+            "step_limit": TOOL_STEP_LIMIT,
+            "tool_calls": summary["tool_calls"],
+        },
+    }
 
 
 def run_agent_review(case: dict[str, Any], decide: Any = None) -> dict[str, Any]:
@@ -133,28 +165,7 @@ def run_agent_review(case: dict[str, Any], decide: Any = None) -> dict[str, Any]
     review, trace = run_plan(draft, case, decide)
     summary = plan_summary(trace)
     summary["output_sha256"] = sha256_value(review)
-    capabilities = {
-        "judgement": {
-            "where": "risk_notes 覆盖全部待整改条目，等级与流集合等于程序基线",
-            "evidence": "findings + checks + blocking_finding_ids",
-        },
-        "explanation": {
-            "where": "explanation 逐步说明查了什么、看到什么",
-            "step_count": len(trace),
-        },
-        "generation": {
-            "where": "summary + risk_notes + actions + wordings 中文成文",
-            "points": len(review["actions"]),
-            "channels": sorted({item["channel"] for item in review["wordings"]}),
-        },
-        "planning": {
-            "where": "run_plan 的 tool-or-final 协议",
-            "tool_version": TOOL_VERSION,
-            "step_limit": TOOL_STEP_LIMIT,
-            "tool_calls": summary["tool_calls"],
-        },
-    }
-    probe_state = {"step": 1, "tools": ToolRegistry(draft, case).describe(), "trace": []}
+    capabilities = _agent_capabilities(review, trace, summary)
     model_run = {
         "run_id": str(uuid.uuid4()),
         "provider": "openai-compatible",
@@ -163,9 +174,10 @@ def run_agent_review(case: dict[str, Any], decide: Any = None) -> dict[str, Any]
         "temperature": 0,
         "response_format": "json_object",
         "created_at": datetime.now(timezone.utc).isoformat(),
-        "request_sha256": sha256_value(planner_messages(draft, probe_state)),
+        "request_sha256": planner_request_sha256(draft, case),
         "output_sha256": summary["output_sha256"],
         "status": "validated",
+        "stage": "agent",
         "decisions": len(trace),
     }
     return {
@@ -176,14 +188,16 @@ def run_agent_review(case: dict[str, Any], decide: Any = None) -> dict[str, Any]
         "draft": draft,
         "review": review,
         "model_output": copy.deepcopy(review),
+        "model_output_sha256": summary["output_sha256"],
+        "final_output_sha256": summary["output_sha256"],
+        "edited": False,
+        "action_edit_log": [],
         "explanation": explain_trace(trace),
         "plan": {"trace": trace, "summary": summary},
         "capabilities": capabilities,
         "model_run": model_run,
         "input_sha256": draft["input_sha256"],
         "hard_facts_sha256": draft["hard_facts_sha256"],
-        "model_output_sha256": summary["output_sha256"],
-        "edited": False,
         "findings": draft["findings"],
         "evidence": draft["evidence"],
         "source_refs": draft["source_refs"],
@@ -193,13 +207,13 @@ def run_agent_review(case: dict[str, Any], decide: Any = None) -> dict[str, Any]
         ),
     }
 
+
 def apply_action_edits(bundle: dict[str, Any], edits: dict[str, str]) -> dict[str, Any]:
-    if bundle.get("status") != "reviewed":
+    if bundle.get("status") not in {"reviewed", "review_ready"}:
         raise CaseValidationError("只有已复核的清单才能改写行动")
-    draft = {
-        "hard_facts": bundle["hard_facts"],
-        "model_input": bundle["model_input"],
-    }
+    draft = bundle.get("draft")
+    if not isinstance(draft, dict):
+        raise CaseValidationError("bundle 缺少可信 draft，不能改写行动")
     updated = validate_action_edits(edits, bundle["model_output"], draft)
     validate_model_output(updated, draft)
     log = list(bundle.get("action_edit_log") or [])
@@ -213,15 +227,61 @@ def apply_action_edits(bundle: dict[str, Any], edits: dict[str, str]) -> dict[st
     patched["review"] = updated
     patched["edited"] = True
     patched["action_edit_log"] = log
+    patched["edit_log"] = log
     patched["final_output_sha256"] = sha256_value(updated)
     return patched
 
 
-def _resolve_assessment_id(bundle: dict[str, Any]) -> str:
+def _resolve_assessment_id(
+    bundle: dict[str, Any],
+    store: AssessmentStore,
+    case_id: str,
+    input_sha256: str,
+    final_sha256: str,
+    stage: str,
+) -> str:
     existing = bundle.get("assessment_id")
     if isinstance(existing, str) and existing:
         return existing
+    record = store.find(case_id, input_sha256, final_sha256, stage)
+    if record:
+        return str(record["assessment_id"])
     return str(uuid.uuid4())
+
+
+def _validate_model_run(run: Any) -> dict[str, Any]:
+    if not isinstance(run, dict):
+        raise ModelOutputError("model_run 必须是对象")
+    for field in ("run_id", "provider", "model", "request_sha256", "output_sha256", "status"):
+        if not isinstance(run.get(field), str) or not run[field].strip():
+            raise ModelOutputError(f"model_run.{field} 必须是非空字符串")
+    if run["status"] != "validated":
+        raise ModelOutputError("model_run.status 必须是 validated")
+    return run
+
+
+def _apply_edit_log(
+    model_review: dict[str, Any], log: Any, draft: dict[str, Any]
+) -> dict[str, Any]:
+    if not isinstance(log, list):
+        raise CaseValidationError("action_edit_log 必须是数组")
+    reconstructed = copy.deepcopy(model_review)
+    actions = {str(item["step_no"]): item for item in reconstructed["actions"]}
+    for index, entry in enumerate(log):
+        if not isinstance(entry, dict) or set(entry) != {"step_no", "before", "after"}:
+            raise CaseValidationError(f"edit_log[{index}] 字段必须只有 step_no/before/after")
+        step_no = entry["step_no"]
+        if isinstance(step_no, bool):
+            raise CaseValidationError(f"edit_log[{index}].step_no 非法")
+        action = actions.get(str(step_no))
+        if action is None:
+            raise CaseValidationError(f"edit_log[{index}] 引用了未知步骤 {step_no}")
+        if action["detail"] != entry["before"]:
+            raise CaseValidationError(f"edit_log[{index}] before 与模型原稿不一致")
+        if not isinstance(entry["after"], str) or not entry["after"].strip():
+            raise CaseValidationError(f"edit_log[{index}] after 必须是非空字符串")
+        action["detail"] = entry["after"]
+    return validate_model_output(reconstructed, draft)
 
 
 def confirm_bundle(
@@ -229,74 +289,122 @@ def confirm_bundle(
     bundle: dict[str, Any],
     store: AssessmentStore | None = None,
 ) -> dict[str, Any]:
+    if not isinstance(bundle, dict):
+        raise CaseValidationError("bundle 必须是对象")
+    if bundle.get("status") not in {"reviewed", "review_ready"}:
+        raise CaseValidationError("bundle 尚未复核，不能确认")
     draft = build_draft(case)
     if draft["input_sha256"] != bundle.get("input_sha256"):
         raise CaseValidationError("输入哈希不一致，数据流在自查后被修改")
     if draft["hard_facts_sha256"] != bundle.get("hard_facts_sha256"):
         raise CaseValidationError("硬事实哈希不一致，检查基线在复核后被修改")
-    run = bundle.get("model_run") or {}
+    if bundle.get("draft") != draft:
+        raise CaseValidationError("bundle draft 与重建 draft 不一致")
+    if bundle.get("artifact_kind") != ARTIFACT_KIND or bundle.get("model_task") != MODEL_TASK:
+        raise CaseValidationError("artifact_kind 或 model_task 不一致")
+    if "case" in bundle and bundle["case"] != case:
+        raise CaseValidationError("bundle case 与确认输入不一致")
+
+    run = _validate_model_run(bundle.get("model_run"))
     model_output = bundle.get("model_output")
-    if not model_output:
+    if not isinstance(model_output, dict):
         raise ModelOutputError("缺少模型原始输出，不能确认")
-    if run.get("output_sha256") != sha256_value(model_output):
+    model_review = validate_model_output(model_output, draft)
+    model_sha = sha256_value(model_review)
+    if run["output_sha256"] != model_sha:
         raise ModelOutputError("模型输出哈希与调用记录不一致")
-    final_review = bundle.get("review")
-    validated = validate_model_output(final_review, draft)
-    expected_final = sha256_value(validated)
-    if bundle.get("final_output_sha256") not in (None, expected_final):
-        raise ModelOutputError("确认版本哈希与内容不一致")
+    if bundle.get("model_output_sha256") not in (None, model_sha):
+        raise ModelOutputError("bundle.model_output_sha256 与模型输出不一致")
 
-    plan_doc = bundle.get("plan")
-    if bundle.get("stage") == "agent":
+    stage = bundle.get("stage")
+    version = bundle.get("bundle_version")
+    if stage is None:
+        stage = "agent" if "plan" in bundle else "base"
+        version = "0.3" if stage == "agent" else "0.2"
+    run_stage = run.get("stage")
+    if stage == "base":
+        if version != "0.2":
+            raise CaseValidationError("base bundle bundle_version must be 0.2")
+        if run_stage not in (None, "base"):
+            raise CaseValidationError("base bundle must not carry agent model_run")
+        for field in ("plan", "capabilities", "explanation"):
+            if field in bundle:
+                raise CaseValidationError(f"base bundle must not carry {field}")
+        if run["request_sha256"] != base_request_sha256(draft, run["model"]):
+            raise CaseValidationError("model_run.request_sha256 does not match base request")
+        plan_doc = None
+    elif stage == "agent":
+        if version != "0.3":
+            raise CaseValidationError("agent bundle bundle_version must be 0.3")
+        if run_stage != "agent":
+            raise CaseValidationError("agent bundle model_run.stage must be agent")
+        plan_doc = bundle.get("plan")
         if not isinstance(plan_doc, dict) or not isinstance(plan_doc.get("trace"), list):
-            raise ModelOutputError("agent bundle must carry plan.trace")
+            raise CaseValidationError("agent bundle must carry plan.trace")
         try:
-            validate_plan(plan_doc["trace"], final_review, draft)
-        except (PlanError, ModelOutputError) as exc:
-            raise ModelOutputError(f"plan validation failed: {exc}") from exc
-        summary = plan_doc.get("summary")
-        if not isinstance(summary, dict) or summary.get("output_sha256") != sha256_value(
-            model_output
-        ):
-            raise ModelOutputError("plan summary output_sha256 does not match review")
-        if not isinstance(bundle.get("capabilities"), dict) or not bundle["capabilities"]:
-            raise ModelOutputError("agent bundle must carry capabilities")
-        registry = ToolRegistry(draft, case)
-        for step in plan_doc["trace"]:
-            if not isinstance(step, dict) or step.get("action") != "tool" or not step.get("ok"):
-                continue
-            try:
-                replayed = registry.call(step["tool"], step["args"])
-            except Exception as exc:  # noqa: BLE001
-                raise ModelOutputError(f"plan tool replay failed: {exc}") from exc
-            if replayed["observation_sha256"] != step.get("observation_sha256"):
-                raise ModelOutputError(
-                    "plan observation_sha256 does not match replayed tool result"
-                )
+            validate_plan(plan_doc["trace"], model_review, draft, case)
+        except Exception as exc:  # noqa: BLE001
+            raise CaseValidationError(f"plan validation failed: {exc}") from exc
+        expected_summary = plan_summary(plan_doc["trace"])
+        expected_summary["output_sha256"] = model_sha
+        if plan_doc.get("summary") != expected_summary:
+            raise CaseValidationError("plan summary does not match the trusted trace")
+        expected_capabilities = _agent_capabilities(
+            model_review, plan_doc["trace"], expected_summary
+        )
+        if bundle.get("capabilities") != expected_capabilities:
+            raise CaseValidationError("capabilities do not match the trusted trace")
+        if bundle.get("explanation") != explain_trace(plan_doc["trace"]):
+            raise CaseValidationError("explanation does not match the trusted trace")
+        if run.get("decisions") != len(plan_doc["trace"]):
+            raise CaseValidationError("model_run.decisions does not match trace length")
+        if run["request_sha256"] != planner_request_sha256(draft, case):
+            raise CaseValidationError("model_run.request_sha256 does not match planner request")
+    else:
+        raise CaseValidationError("bundle.stage must be base or agent")
 
+    log = bundle.get("action_edit_log") or bundle.get("edit_log") or []
+    edited = bool(bundle.get("edited"))
+    if edited != bool(log):
+        raise CaseValidationError("edited 与 action_edit_log 不一致")
+    final_review = _apply_edit_log(model_review, log, draft) if log else model_review
+    final_sha = sha256_value(final_review)
+    if bundle.get("final_output_sha256") != final_sha:
+        raise ModelOutputError("确认版本哈希与内容不一致")
+    if not isinstance(bundle.get("review"), dict) or sha256_value(bundle["review"]) != final_sha:
+        raise ModelOutputError("bundle.review 与确认版本不一致")
+
+    store = store or AssessmentStore()
     record = {
-        "assessment_id": _resolve_assessment_id(bundle),
+        "assessment_id": _resolve_assessment_id(
+            bundle, store, draft["case_id"], draft["input_sha256"], final_sha, stage
+        ),
         "case_id": draft["case_id"],
         "status": "confirmed",
         "artifact_kind": ARTIFACT_KIND,
         "model_task": MODEL_TASK,
         "version": __version__,
+        "stage": stage,
         "input_sha256": draft["input_sha256"],
         "hard_facts_sha256": draft["hard_facts_sha256"],
-        "model_output_sha256": run["output_sha256"],
-        "final_output_sha256": expected_final,
-        "edited": bool(bundle.get("edited")),
-        "edit_log": list(bundle.get("action_edit_log") or []),
+        "model_output_sha256": model_sha,
+        "final_output_sha256": final_sha,
+        "edited": edited,
+        "edit_log": list(log),
+        "action_edit_log": list(log),
         "model_run": run,
-        "review": validated,
-        "model_output": model_output,
+        "review": final_review,
+        "model_output": model_review,
         "hard_facts": draft["hard_facts"],
-        "findings": bundle.get("findings") or draft["findings"],
-        "evidence": bundle.get("evidence") or draft["evidence"],
+        "findings": draft["findings"],
+        "evidence": draft["evidence"],
         "source_refs": draft["source_refs"],
         "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
-    store = store or AssessmentStore()
+    if plan_doc is not None:
+        record["plan"] = plan_doc
+        record["capabilities"] = bundle.get("capabilities", {})
+        record["explanation"] = str(bundle.get("explanation", ""))
     return store.save(record)
 
 
@@ -318,4 +426,5 @@ __all__ = [
     "load_case",
     "make_assessment_bundle",
     "review_case",
+    "run_agent_review",
 ]
